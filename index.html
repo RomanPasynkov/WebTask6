@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <title>Калькулятор стоимости услуги</title>
+    <style>
+        :root { --gap: 14px; }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            height: 100vh;
+            background: #f4f6fb;
+            font-family: system-ui, -apple-system, Arial, sans-serif;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .card {
+            width: 680px; max-width: 92vw;
+            background: #fff; padding: 28px;
+            border-radius: 16px;
+            box-shadow: 0 14px 35px rgba(0,0,0,.12);
+        }
+        h1 { font-size: 22px; margin: 0 0 16px; text-align: center; }
+        .grid { display: grid; gap: var(--gap); grid-template-columns: 1fr 1fr; }
+        .full { grid-column: 1 / -1; }
+        label { font-size: 14px; color: #334155; margin-bottom: 6px; display: block; }
+        input[type="number"], select {
+            width: 100%; padding: 10px 12px; border: 1px solid #d1d5db;
+            border-radius: 10px; outline: none;
+        }
+        input[type="number"]:focus, select:focus { border-color: #6b9cff; box-shadow: 0 0 0 3px #e6efff; }
+        .radio-group { display: flex; gap: 10px; flex-wrap: wrap; }
+        .radio {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 10px; cursor: pointer;
+        }
+        .pill { background:#f8fafc; padding: 4px 8px; border-radius: 999px; font-size: 12px; color:#475569 }
+        .row { display:flex; align-items:center; gap:10px }
+        .muted { color:#64748b; font-size: 13px; }
+        #total { font-weight: 700; font-size: 22px; text-align: center; }
+        .hidden { display: none !important; }
+        .hr { height:1px; background:#eef2f7; margin: 8px 0 2px; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h1>Калькулятор стоимости услуги</h1>
+
+    <div class="grid">
+        <!-- Количество -->
+        <div class="full">
+            <label for="qty">Количество</label>
+            <input id="qty" type="number" min="1" value="1" />
+        </div>
+
+        <!-- Тип услуги -->
+        <div class="full">
+            <label>Тип услуги</label>
+            <div class="radio-group" id="serviceRadios">
+                <!-- значения type: basic | pro | enterprise -->
+                <label class="radio">
+                    <input type="radio" name="service" value="basic" checked />
+                    Базовый <span class="pill" id="p-basic"></span>
+                </label>
+                <label class="radio">
+                    <input type="radio" name="service" value="pro" />
+                    Продвинутый <span class="pill" id="p-pro"></span>
+                </label>
+                <label class="radio">
+                    <input type="radio" name="service" value="enterprise" />
+                    Бизнес <span class="pill" id="p-enterprise"></span>
+                </label>
+            </div>
+            <div class="muted">• Базовый — без опций и свойств.<br>
+                • Продвинутый — только опции (select).<br>
+                • Бизнес — только свойство (checkbox).</div>
+        </div>
+
+        <!-- Опции (select) -->
+        <div id="optionBlock" class="full hidden">
+            <label for="optionSelect">Опция услуги</label>
+            <select id="optionSelect">
+                <!-- наполняется из JS в зависимости от типа -->
+            </select>
+        </div>
+
+        <!-- Свойство (checkbox) -->
+        <div id="propBlock" class="full hidden">
+            <label>Дополнительное свойство</label>
+            <div class="row">
+                <input id="fast" type="checkbox" />
+                <span>Срочное выполнение <span class="muted" id="p-fast"></span></span>
+            </div>
+        </div>
+
+        <div class="full hr"></div>
+
+        <!-- Итого -->
+        <div class="full" id="total">Итого: 0 ₽</div>
+        <div class="full muted" id="perUnit">Цена за единицу: 0 ₽</div>
+    </div>
+</div>
+
+<script>
+    // Прайсы
+    const PRICES = {
+        basic: { base: 500 }, // без опций и чекбоксов
+        pro: {
+            base: 900,
+            options: [
+                { value: "std", label: "Стандарт", delta: 0 },
+                { value: "plus", label: "Плюс (+200 ₽)", delta: 200 },
+                { value: "premium", label: "Премиум (+450 ₽)", delta: 450 },
+            ],
+        },
+        enterprise: {
+            base: 1500,
+            // чекбокс "Срочность" — наценка процентом
+            urgentPct: 30, // %
+        },
+    };
+
+    // DOM
+    const qtyEl = document.getElementById("qty");
+    const radios = [...document.querySelectorAll('input[name="service"]')];
+    const optionBlock = document.getElementById("optionBlock");
+    const propBlock = document.getElementById("propBlock");
+    const optionSelect = document.getElementById("optionSelect");
+    const fastCb = document.getElementById("fast");
+    const totalEl = document.getElementById("total");
+    const perUnitEl = document.getElementById("perUnit");
+
+    // Плашки с ценами у радиокнопок и чекбокса
+    document.getElementById("p-basic").textContent = `${PRICES.basic.base} ₽`;
+    document.getElementById("p-pro").textContent = `${PRICES.pro.base} ₽ + опции`;
+    document.getElementById("p-enterprise").textContent = `${PRICES.enterprise.base} ₽`;
+    document.getElementById("p-fast").textContent = `+${PRICES.enterprise.urgentPct}%`;
+
+    function fillOptions() {
+        optionSelect.innerHTML = "";
+        PRICES.pro.options.forEach(o => {
+            const opt = document.createElement("option");
+            opt.value = o.value;
+            opt.textContent = o.label;
+            optionSelect.appendChild(opt);
+        });
+    }
+
+    function currentType() {
+        return radios.find(r => r.checked).value;
+    }
+
+    function toggleBlocks() {
+        const type = currentType();
+        // первый тип — ничего
+        optionBlock.classList.toggle("hidden", type !== "pro");
+        propBlock.classList.toggle("hidden", type !== "enterprise");
+    }
+
+    function pricePerUnit() {
+        const type = currentType();
+        let price = PRICES[type].base;
+
+        if (type === "pro") {
+            const chosen = PRICES.pro.options.find(o => o.value === optionSelect.value);
+            price += chosen ? chosen.delta : 0;
+        }
+
+        if (type === "enterprise" && fastCb.checked) {
+            price = Math.round(price * (1 + PRICES.enterprise.urgentPct / 100));
+        }
+        return price;
+    }
+
+    function format(n) {
+        return n.toLocaleString("ru-RU") + " ₽";
+    }
+
+    function recalc() {
+        const qty = Math.max(1, Number(qtyEl.value) || 1);
+        qtyEl.value = qty;
+        const perUnit = pricePerUnit();
+        const total = perUnit * qty;
+        perUnitEl.textContent = `Цена за единицу: ${format(perUnit)}`;
+        totalEl.textContent = `Итого: ${format(total)}`;
+    }
+
+    // Инициализация
+    fillOptions();
+    toggleBlocks();
+    recalc();
+
+    // Слушатели изменений (моментальный пересчёт)
+    qtyEl.addEventListener("input", recalc);
+    radios.forEach(r => r.addEventListener("change", () => { toggleBlocks(); recalc(); }));
+    optionSelect.addEventListener("change", recalc);
+    fastCb.addEventListener("change", recalc);
+</script>
+</body>
+</html>
